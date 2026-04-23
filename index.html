@@ -1,0 +1,154 @@
+﻿<!DOCTYPE html>
+<html lang="ko" translate="no" class="notranslate">
+<head>
+    <meta charset="UTF-8">
+    <meta name="google" content="notranslate">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ㅤㅤㅤ</title>
+    <style>
+        /* 1. 防止文字被選取 */
+        * {
+            margin: 0;
+            padding: 0;
+            cursor: none;
+            user-select: none; /* 標準語法 */
+            -webkit-user-select: none; /* Safari/Chrome */
+            -moz-user-select: none; /* Firefox */
+            -ms-user-select: none; /* IE/Edge */
+        }
+
+        body {
+            background-color: #000;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            overflow: hidden;
+            animation: pov-shake 0.04s infinite alternate;
+        }
+
+        #interaction-trigger {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 9999;
+            background: transparent;
+        }
+
+        .blood-screen {
+            position: fixed;
+            top: -20%;
+            left: -20%;
+            width: 140%;
+            height: 140%;
+            background: radial-gradient(circle, rgba(80, 0, 0, 0.2) 0%, rgba(15, 0, 0, 0.95) 85%);
+            mix-blend-mode: multiply;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .judgment-text {
+            position: relative;
+            z-index: 20;
+            margin-bottom: 15vh;
+            color: #666;
+            font-family: 'Malgun Gothic', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 900;
+            text-align: center;
+            letter-spacing: -2px;
+            text-shadow: 0 0 15px #000;
+        }
+
+        @keyframes pov-shake {
+            0% {
+                transform: scale(1.2) translate(8px, 8px);
+            }
+
+            50% {
+                transform: scale(1.25) translate(-12px, 5px) rotate(1deg);
+            }
+
+            100% {
+                transform: scale(1.2) translate(10px, -10px) rotate(-1deg);
+            }
+        }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <div id="interaction-trigger"></div>
+
+    <div class="blood-screen"></div>
+
+    <div class="judgment-text">
+        너 같은 배신자는 영원히 지옥에서 썩어야 한다.
+    </div>
+
+    <script>
+        let audioCtx;
+        let t = 0;
+        let isStarted = false;
+
+        async function igniteFinalExecution() {
+            if (isStarted) return;
+            isStarted = true;
+
+            // 1. 隱藏觸發層
+            document.getElementById('interaction-trigger').style.display = 'none';
+
+            // 2. 解決全螢幕問題
+            // 必須喺 User Gesture (點擊) 入面直接呼叫
+            const doc = document.documentElement;
+            try {
+                if (doc.requestFullscreen) {
+                    await doc.requestFullscreen();
+                } else if (doc.webkitRequestFullscreen) {
+                    await doc.webkitRequestFullscreen();
+                } else if (doc.mozRequestFullScreen) {
+                    await doc.mozRequestFullScreen();
+                }
+            } catch (err) {
+                console.log("Fullscreen blocked or failed.");
+            }
+
+            // 3. 解決音訊問題
+            // AudioContext 必須喺點擊事件觸發後 resume
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
+            if (audioCtx.state === 'suspended') {
+                await audioCtx.resume();
+            }
+
+            const bufferSize = 4096;
+            // 留意：ScriptProcessor 係舊版，但喺呢種 Bytebeat 效果依然好有效
+            const scriptNode = audioCtx.createScriptProcessor(bufferSize, 1, 1);
+
+            scriptNode.onaudioprocess = function (e) {
+                const output = e.outputBuffer.getChannelData(0);
+                for (let j = 0; j < bufferSize; j++) {
+                    let byte = (t * Math.random()) & 255;
+                    output[j] = (byte / 127.5 - 1.0) * 1.8;
+                    t++;
+                }
+            };
+
+            const gainNode = audioCtx.createGain();
+            gainNode.gain.setValueAtTime(1.0, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(2.5, audioCtx.currentTime + 2);
+
+            scriptNode.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+        }
+
+        // 監聽點擊事件
+        const trigger = document.getElementById('interaction-trigger');
+        trigger.addEventListener('click', igniteFinalExecution);
+
+        // 唔好用 window.onload 自動執行，因為瀏覽器會 Block 聲同全螢幕
+        // 必須等用戶「真係點擊」個網頁
+    </script>
+</body>
+</html>
